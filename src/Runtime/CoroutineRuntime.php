@@ -146,13 +146,13 @@ final class CoroutineRuntime
 
         if (($config['concurrency_driver'] ?? true) && class_exists(ConcurrencyManager::class)) {
             $app->afterResolving(ConcurrencyManager::class, static function (ConcurrencyManager $manager): void {
-                $manager->extend('coroutine', static fn() => new CoroutineDriver());
+                $manager->extend('coroutine', fn() => new CoroutineDriver());
             });
             if ($app['config']->get('concurrency.default', 'process') === 'process') {
                 $app['config']->set('concurrency.default', 'coroutine');
             }
             if ($app->resolved(ConcurrencyManager::class)) {
-                $app->make(ConcurrencyManager::class)->extend('coroutine', static fn() => new CoroutineDriver());
+                $app->make(ConcurrencyManager::class)->extend('coroutine', fn() => new CoroutineDriver());
             }
         }
 
