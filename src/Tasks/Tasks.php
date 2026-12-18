@@ -22,7 +22,7 @@ final class Tasks
     /**
      * Hands the task to a task worker and returns at once.
      */
-    public function dispatch(Closure|object $task): bool
+    public function dispatch(object $task): bool
     {
         $server = $this->server();
         if ($server === null || (int) ($server->setting['task_worker_num'] ?? 0) === 0) {
@@ -37,7 +37,7 @@ final class Tasks
     /**
      * Runs the tasks in task workers, concurrently, and returns their results under the tasks' keys.
      *
-     * @param array<array-key, Closure|object> $tasks
+     * @param array<array-key, object> $tasks
      * @return array<array-key, mixed>
      */
     public function run(array $tasks, float $timeout = 10.0): array
@@ -45,7 +45,7 @@ final class Tasks
         $server = $this->server();
         if ($server === null || (int) ($server->setting['task_worker_num'] ?? 0) === 0) {
             return Co::concurrent(array_map(
-                fn(Closure|object $task): Closure => fn() => TaskPayload::wrap($task)->run($this->app),
+                fn(object $task): Closure => fn() => TaskPayload::wrap($task)->run($this->app),
                 $tasks,
             ), $timeout);
         }

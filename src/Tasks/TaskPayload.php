@@ -20,7 +20,7 @@ final class TaskPayload
         private readonly ?object $handler,
     ) {}
 
-    public static function wrap(Closure|object $task): self
+    public static function wrap(object $task): self
     {
         if ($task instanceof self) {
             return $task;

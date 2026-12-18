@@ -30,7 +30,7 @@ final class NitroServiceProvider extends ServiceProvider
         });
 
         $this->app->afterResolving('cache', static function (CacheManager $cache): void {
-            $cache->extend('nitro', static function ($app, array $config) {
+            $cache->extend('nitro', function ($app, array $config) {
                 /** @var CacheManager $this */
                 return $this->repository(new TableStore(
                     Tables::get(Tables::CACHE),

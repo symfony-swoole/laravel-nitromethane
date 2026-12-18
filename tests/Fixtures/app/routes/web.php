@@ -187,7 +187,11 @@ Route::match(['post', 'put'], '/echo-body', fn (Request $request) => [
 Route::get('/tasks', function () {
     return [
         'worker' => getmypid(),
-        'tasks' => Nitro::tasks()->run(['a' => fn () => getmypid(), 'b' => fn () => 21 * 2]),
+        // one closure per line: a serialized closure is found by its file and line
+        'tasks' => Nitro::tasks()->run([
+            'a' => fn () => getmypid(),
+            'b' => fn () => 21 * 2,
+        ]),
     ];
 });
 
