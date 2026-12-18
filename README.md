@@ -258,7 +258,24 @@ authentication, authorization, sessions and broadcasting work unchanged.
 
 Nitromethane ships integrations for the most used packages, applied when the package is installed:
 
-<!-- packages -->
+| Package | Under concurrent requests |
+|---|---|
+| laravel/sanctum | works unchanged: each request builds its own guard |
+| laravel/fortify | works unchanged: controllers are built per request |
+| laravel/passport | the client repository and authorization server are per request; the resource server is shared |
+| laravel/socialite | drivers (with the user they fetched) are per request |
+| inertiajs/inertia-laravel | shared props, version, root view and SSR settings are per request |
+| spatie/laravel-permission | the permissions team is per request; permissions load one coroutine at a time |
+| spatie/laravel-activitylog | works unchanged (its state is scoped); register `beforeLogging()` callbacks at boot |
+| livewire/livewire | requests that use Livewire take turns per worker, and its state is flushed after each; the rest stay concurrent. `wire:stream` is not supported |
+| sentry/sentry-laravel | a Sentry hub per request, task and job; turn off its HTTP client, cache and notification tracing if they overlap |
+| laravel/pulse | each request buffers and ingests its own entries |
+| laravel/horizon | the dashboard works; print the CSP nonce with Vite's rather than `Horizon::cspNonce()` |
+| laravel/telescope | does not record while coroutines are on: use `--no-coroutines` locally |
+| barryvdh/laravel-debugbar | off while coroutines are on: use `--no-coroutines` locally |
+
+Each integration is tested with requests that run concurrently and wait between writing and reading their state.
+Details, and what each one cannot fix: [docs/integrations.md](docs/integrations.md).
 
 An integration for your own package, or one Nitromethane does not know yet, is a class listed in
 `config/nitro.php` (`integrations`): [docs/integrations.md](docs/integrations.md).

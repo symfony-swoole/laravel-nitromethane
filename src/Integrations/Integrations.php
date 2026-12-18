@@ -16,6 +16,16 @@ final class Integrations
     public static function defaults(): array
     {
         return [
+            ActivityLog\ActivityLogIntegration::class,
+            Debugbar\DebugbarIntegration::class,
+            Inertia\InertiaIntegration::class,
+            Livewire\LivewireIntegration::class,
+            Passport\PassportIntegration::class,
+            Permission\PermissionIntegration::class,
+            Pulse\PulseIntegration::class,
+            Sentry\SentryIntegration::class,
+            Socialite\SocialiteIntegration::class,
+            Telescope\TelescopeIntegration::class,
         ];
     }
 

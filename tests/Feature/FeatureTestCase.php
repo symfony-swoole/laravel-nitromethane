@@ -48,6 +48,7 @@ abstract class FeatureTestCase extends TestCase
         Facade::setFacadeApplication(null);
         Context::reset();
         Pools::reset();
+        \Nitromethane\Server\Lifecycle::forget();
         parent::tearDown();
     }
 

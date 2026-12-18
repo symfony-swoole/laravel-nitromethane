@@ -233,3 +233,38 @@ Route::get('/eloquent/{title}', function (Request $request, string $title) use (
         'visible_titles' => $fresh->pluck('title')->unique()->values()->all(),
     ];
 })->middleware('auth');
+
+Route::get('/inertia/{name}', function (Request $request, string $name) use ($sleep) {
+    \Inertia\Inertia::share('user', $name);
+    \Inertia\Inertia::share('flash', fn () => 'flash for ' . $name);
+    Co::sleep($sleep($request));
+
+    return \Inertia\Inertia::render('Profile', ['name' => $name]);
+});
+
+Route::get('/permission/{team}', function (Request $request, string $team) use ($sleep) {
+    setPermissionsTeamId((int) $team);
+    Co::sleep($sleep($request));
+
+    return ['team' => getPermissionsTeamId(), 'registrar' => app(\Spatie\Permission\PermissionRegistrar::class)->getPermissionsTeamId()];
+});
+
+Route::get('/socialite/{scope}', function (Request $request, string $scope) use ($sleep) {
+    $driver = \Laravel\Socialite\Facades\Socialite::driver('github')->scopes([$scope]);
+    Co::sleep($sleep($request));
+
+    return ['scopes' => \Laravel\Socialite\Facades\Socialite::driver('github')->getScopes()];
+});
+
+Route::get('/livewire/{name}', fn (Request $request, string $name) => view('livewire-page', ['name' => $name, 'sleep' => $sleep($request)]));
+
+Route::get('/sentry/{user}', function (Request $request, string $user) use ($sleep) {
+    \Sentry\configureScope(fn (\Sentry\State\Scope $scope) => $scope->setUser(['id' => $user]));
+    Co::sleep($sleep($request));
+    $seen = null;
+    \Sentry\configureScope(function (\Sentry\State\Scope $scope) use (&$seen) {
+        $seen = $scope->getUser()?->getId();
+    });
+
+    return ['user' => $seen];
+});

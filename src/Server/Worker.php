@@ -48,6 +48,11 @@ final class Worker
      */
     public static function boot(string $basePath, array $config = [], ?Closure $booted = null): self
     {
+        // the worker serves HTTP: packages that check runningInConsole() - to register routes, to record - must see a
+        // web request, as under PHP-FPM, although PHP itself runs from the command line
+        $_ENV['APP_RUNNING_IN_CONSOLE'] = $_SERVER['APP_RUNNING_IN_CONSOLE'] = 'false';
+        putenv('APP_RUNNING_IN_CONSOLE=false');
+
         $app = require rtrim($basePath, '/') . '/bootstrap/app.php';
         $app = CoroutineRuntime::ensureCoroutineApplication($app);
 
@@ -67,6 +72,10 @@ final class Worker
 
         Request::enableHttpMethodParameterOverride();
         $app->make(HttpKernel::class)->bootstrap();
+
+        if (array_key_exists('coroutines', $config)) {
+            $app['config']->set('nitro.coroutines', (bool) $config['coroutines']);
+        }
 
         if ($booted !== null) {
             $booted($app);
