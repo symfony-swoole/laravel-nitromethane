@@ -182,7 +182,11 @@ Route::match(['post', 'put'], '/echo-body', fn (Request $request) => [
     'json' => $request->isJson(),
     'cookie' => $request->cookie('plain'),
     'files' => array_map(fn ($file) => ['name' => $file->getClientOriginalName(), 'size' => $file->getSize(), 'valid' => $file->isValid()], $request->allFiles()),
-])->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
+])->withoutMiddleware(array_filter([
+    // Laravel 13's CSRF middleware, and Laravel 12's
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+], 'class_exists'));
 
 Route::get('/tasks', function () {
     return [
