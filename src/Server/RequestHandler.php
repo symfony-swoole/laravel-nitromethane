@@ -50,15 +50,19 @@ final class RequestHandler
         $length = 0;
 
         try {
-            Context::run(function () use ($swooleRequest, $swooleResponse, &$status, &$length): void {
-                $request = $this->requests->make($swooleRequest);
-                $response = $this->worker->handle($request);
-                $status = $response->getStatusCode();
-                $length = strlen((string) ($response->getContent() ?: ''));
+            Context::run(fn() => Lifecycle::run(
+                Lifecycle::KIND_REQUEST,
+                self::nameOf($swooleRequest),
+                function () use ($swooleRequest, $swooleResponse, &$status, &$length): void {
+                    $request = $this->requests->make($swooleRequest);
+                    $response = $this->worker->handle($request);
+                    $status = $response->getStatusCode();
+                    $length = strlen((string) ($response->getContent() ?: ''));
 
-                $this->responses->emit($response, $swooleResponse, $request->isMethod('HEAD'));
-                $this->worker->terminate($request, $response);
-            });
+                    $this->responses->emit($response, $swooleResponse, $request->isMethod('HEAD'));
+                    $this->worker->terminate($request, $response);
+                },
+            ));
         } catch (Throwable $exception) {
             $this->worker->report($exception);
             if ($swooleResponse->isWritable()) {
@@ -69,6 +73,15 @@ final class RequestHandler
             $slots?->pop();
             $this->accessLog?->write($swooleRequest, $status, $length, $started);
         }
+    }
+
+    /**
+     * What the request asked for, until the router says what it is.
+     */
+    private static function nameOf(SwooleRequest $request): string
+    {
+        return strtoupper((string) ($request->server['request_method'] ?? 'GET')) . ' '
+            . ($request->server['request_uri'] ?? '/');
     }
 
     private function slots(): ?Channel

@@ -29,6 +29,22 @@ final class TaskPayload
         return $task instanceof Closure ? new self(new SerializableClosure($task), null) : new self(null, $task);
     }
 
+    /**
+     * What the task is: its handler's class, or where the closure is written.
+     */
+    public function name(): string
+    {
+        if ($this->handler !== null) {
+            return $this->handler instanceof \Nitromethane\Queue\RunQueuedJob
+                ? $this->handler->name()
+                : $this->handler::class;
+        }
+
+        $function = new \ReflectionFunction($this->closure->getClosure());
+
+        return sprintf('Closure at %s:%d', basename((string) $function->getFileName()), $function->getStartLine());
+    }
+
     public function run(Application $app): mixed
     {
         if ($this->closure !== null) {

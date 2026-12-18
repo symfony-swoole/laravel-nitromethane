@@ -52,6 +52,10 @@ trait WithCoroutines
      */
     protected function concurrently(array $callbacks): array
     {
+        if (\Nitromethane\Coroutine\Engine::detect() === null) {
+            $this->markTestSkipped('Concurrent requests need the OpenSwoole or the Swoole extension.');
+        }
+
         return ConcurrentRequests::concurrently(array_map(
             fn(Closure $callback): Closure => function () use ($callback) {
                 // the test case's own state (headers, cookies, the acting user's guard) is per callback

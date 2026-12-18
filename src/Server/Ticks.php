@@ -44,14 +44,14 @@ final class Ticks
     {
         foreach (self::$ticks as $tick) {
             $run = static function () use ($app, $tick): void {
-                Context::run(static function () use ($app, $tick): void {
+                Context::run(static fn() => Lifecycle::run(Lifecycle::KIND_TICK, $tick->name, static function () use ($app, $tick): void {
                     try {
                         $app['events']->dispatch(new TickReceived($app, $tick->name));
                         $app->call($tick->callback);
                     } catch (Throwable $exception) {
                         $app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)->report($exception);
                     }
-                }, kind: 'tick');
+                }), kind: 'tick');
             };
 
             if ($tick->immediate) {

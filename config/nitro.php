@@ -104,6 +104,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Integrations
+    |--------------------------------------------------------------------------
+    |
+    | What packages need to serve concurrent requests. Nitromethane's own
+    | apply to the packages installed (Integrations::defaults()); list
+    | integrations of your own here, and turn off one of Nitromethane's in
+    | disabled_integrations.
+    |
+    */
+
+    'integrations' => [],
+
+    'disabled_integrations' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Connection pools
     |--------------------------------------------------------------------------
     |

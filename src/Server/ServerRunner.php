@@ -203,18 +203,22 @@ final class ServerRunner
             return null;
         }
 
-        $result = Context::run(function () use ($data): mixed {
-            $app = $this->worker->app;
-            $app['events']->dispatch(new TaskReceived($app, $data));
+        $result = Context::run(fn() => Lifecycle::run(
+            Lifecycle::KIND_TASK,
+            $data instanceof TaskPayload ? $data->name() : get_debug_type($data),
+            function () use ($data): mixed {
+                $app = $this->worker->app;
+                $app['events']->dispatch(new TaskReceived($app, $data));
 
-            try {
-                return $data instanceof TaskPayload ? $data->run($app) : null;
-            } catch (Throwable $exception) {
-                $this->worker->report($exception);
+                try {
+                    return $data instanceof TaskPayload ? $data->run($app) : null;
+                } catch (Throwable $exception) {
+                    $this->worker->report($exception);
 
-                return TaskPayload::failure($exception);
-            }
-        }, kind: 'task');
+                    return TaskPayload::failure($exception);
+                }
+            },
+        ), kind: 'task');
 
         if ($task instanceof Task) {
             $task->finish($result);

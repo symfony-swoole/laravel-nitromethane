@@ -34,9 +34,8 @@ final class FacadeInstanceCache implements ArrayAccess
 
     public function offsetGet(mixed $offset): mixed
     {
-        $scope = Context::current();
-        if ($scope !== null) {
-            $local = $scope->root()->attributes['nitromethane.facades'] ?? [];
+        for ($scope = Context::current(); $scope !== null; $scope = $scope->parent) {
+            $local = $scope->attributes['nitromethane.facades'] ?? [];
             if (array_key_exists($offset, $local)) {
                 return $local[$offset];
             }
@@ -55,7 +54,8 @@ final class FacadeInstanceCache implements ArrayAccess
             return;
         }
 
-        $scope->root()->attributes['nitromethane.facades'][$offset] = $value;
+        // the scope's own: a coroutine a request started never writes what its request holds
+        $scope->attributes['nitromethane.facades'][$offset] = $value;
     }
 
     public function offsetUnset(mixed $offset): void
@@ -63,7 +63,7 @@ final class FacadeInstanceCache implements ArrayAccess
         $scope = Context::current();
         if ($scope !== null) {
             // a facade swapped for this request only (Facade::swap() in a test of one request) is forgotten here
-            $scope->root()->attributes['nitromethane.facades'][$offset] = null;
+            $scope->attributes['nitromethane.facades'][$offset] = null;
 
             return;
         }

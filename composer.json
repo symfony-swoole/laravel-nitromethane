@@ -22,9 +22,22 @@
         "symfony/process": "^7.2 || ^8.0"
     },
     "require-dev": {
+        "barryvdh/laravel-debugbar": "^4.4",
+        "inertiajs/inertia-laravel": "^3.8",
+        "laravel/fortify": "^1.45",
         "laravel/framework": "^12.0 || ^13.0",
-        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "laravel/horizon": "^5.52",
+        "laravel/passport": "^13.14",
+        "laravel/pulse": "^1.12",
+        "laravel/sanctum": "^4.5",
+        "laravel/socialite": "^5.33",
+        "laravel/telescope": "^5.29",
+        "livewire/livewire": "^4.4",
         "openswoole/ide-helper": "^22.1",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "sentry/sentry-laravel": "^4.32",
+        "spatie/laravel-activitylog": "^5.1",
+        "spatie/laravel-permission": "^8.6",
         "swoole/ide-helper": "^6.0"
     },
     "suggest": {

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Facade;
 use Nitromethane\Concurrency\CoroutineDriver;
 use Nitromethane\Database\ConnectionResolvers;
 use Nitromethane\Foundation\Application;
+use Nitromethane\Integrations\Integration;
+use Nitromethane\Integrations\Integrations;
 use Nitromethane\Pool\Pools;
 use Nitromethane\Runtime\Exception\NotACoroutineApplication;
 use Nitromethane\State\CoroutineLocal;
@@ -38,6 +40,11 @@ final class CoroutineRuntime
      * @var list<string> what install() and seal() could not make coroutine-safe, for the worker to log
      */
     private array $warnings = [];
+
+    /**
+     * @var array<class-string<Integration>, Integration>
+     */
+    private array $integrations = [];
 
     /**
      * @param array{
@@ -66,6 +73,7 @@ final class CoroutineRuntime
         // each service is made coroutine-safe as the container builds it: before the kernel, the router or the
         // event dispatcher exist
         $this->upgradeServices($app, $this->services());
+        $this->integrate($app);
 
         foreach (ConnectionResolvers::register() as $driver) {
             $this->warnings[] = sprintf(
@@ -85,8 +93,50 @@ final class CoroutineRuntime
             if ($this->config === []) {
                 $this->config = (array) $app['config']->get('nitro', []);
                 $this->upgradeServices($app, array_diff_key($this->services(), CoroutineState::services()));
+                $this->integrate($app);
             }
         });
+    }
+
+    /**
+     * The integrations of the packages installed: what Nitromethane ships and config/nitro.php adds.
+     *
+     * @return list<Integration>
+     */
+    public function integrations(): array
+    {
+        return array_values($this->integrations);
+    }
+
+    /**
+     * "Class::property" changes the leak detector leaves alone, as the integrations declare them.
+     *
+     * @return list<string>
+     */
+    public function sharedByDesign(): array
+    {
+        return array_merge([], ...array_map(
+            static fn(Integration $integration): array => $integration->sharedByDesign(),
+            array_values($this->integrations),
+        ));
+    }
+
+    private function integrate(Application $app): void
+    {
+        $integrations = Integrations::resolve(
+            array_values((array) ($this->config['integrations'] ?? [])),
+            array_values((array) ($this->config['disabled_integrations'] ?? [])),
+        );
+
+        foreach ($integrations as $integration) {
+            if (isset($this->integrations[$integration::class])) {
+                continue;
+            }
+
+            $this->integrations[$integration::class] = $integration;
+            $this->upgradeServices($app, $integration->services());
+            $integration->install($app);
+        }
     }
 
     /**
@@ -134,7 +184,16 @@ final class CoroutineRuntime
             $app->instance('request', Request::create((string) $app['config']->get('app.url', 'http://localhost')));
         }
 
-        foreach ([...CoroutineState::warmed(), ...($config['state']['warm'] ?? [])] as $abstract) {
+        foreach ($this->integrations as $integration) {
+            $integration->booted($app);
+        }
+
+        $warmed = [...CoroutineState::warmed(), ...($config['state']['warm'] ?? [])];
+        foreach ($this->integrations as $integration) {
+            $warmed = [...$warmed, ...$integration->warmed()];
+        }
+
+        foreach ($warmed as $abstract) {
             try {
                 if ($app->bound($abstract)) {
                     $app->make($abstract);
@@ -157,6 +216,10 @@ final class CoroutineRuntime
         }
 
         $flushed = [...CoroutineState::flushed(), ...($config['state']['flush'] ?? [])];
+        foreach ($this->integrations as $integration) {
+            $flushed = [...$flushed, ...$integration->flushed()];
+        }
+
         $app->forgetSharedInstances($flushed);
         $app->forgetScopedInstances();
 

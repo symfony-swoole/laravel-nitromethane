@@ -79,6 +79,7 @@ final class Worker
 
         $leakDetection = (array) ($config['leak_detection'] ?? $app['config']->get('nitro.leak_detection', []));
         if (($leakDetection['enabled'] ?? false) === true) {
+            $leakDetection['ignore'] = [...(array) ($leakDetection['ignore'] ?? []), ...$runtime->sharedByDesign()];
             $worker->leakDetector = LeakDetector::fromConfig($app, $leakDetection);
         }
 

@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Nitromethane\Coroutine\Context;
 use Nitromethane\Coroutine\Engine;
+use Nitromethane\Server\Lifecycle;
 use Nitromethane\Server\Worker;
 use Swoole\Coroutine;
 use Swoole\Runtime;
@@ -47,10 +48,17 @@ final class ConcurrentRequests
         return self::concurrently(array_map(
             fn(Request|string $request): Closure => function () use ($request): Response {
                 $request = is_string($request) ? Request::create($request) : $request;
-                $response = $this->worker->handle($request);
-                $this->worker->terminate($request, $response);
 
-                return $response;
+                return Lifecycle::run(
+                    Lifecycle::KIND_REQUEST,
+                    $request->getMethod() . ' ' . $request->getRequestUri(),
+                    function () use ($request): Response {
+                        $response = $this->worker->handle($request);
+                        $this->worker->terminate($request, $response);
+
+                        return $response;
+                    },
+                );
             },
             $requests,
         ));

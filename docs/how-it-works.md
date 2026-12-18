@@ -1,0 +1,109 @@
+# How it works
+
+## The problem
+
+A Laravel application is written for one request per process. PHP-FPM gives it that: a fresh process state for every
+request. Octane keeps the application between requests but still serves one request at a time per worker, cloning the
+container (or resetting what a request changed) in between.
+
+With coroutines a worker serves many requests at once. Request A queries the database; while it waits, the worker runs
+request B; when A's result arrives, A continues. Everything one process holds - the container, its singletons, static
+properties - is seen by A and B at the same time. Nothing can be reset between them, because there is no "between".
+
+The design question is which state is shared and which is per request. Cloning the whole application for each request
+works but costs memory and time on every request. Nitromethane shares one container, and keeps what each request
+changes apart.
+
+## Scopes
+
+Every request runs in a *scope* (`Nitromethane\Coroutine\Scope`), found from the running coroutine
+(`Nitromethane\Coroutine\Context::current()`). A coroutine started inside a request - by `Co::concurrent()`,
+`Co::go()` or a plain `go()` - runs in a child scope of the request's. Code outside any scope (booting the worker, a
+timer, artisan) has none.
+
+A scope holds the values of *coroutine-local properties*: properties of shared objects whose value differs per
+request. An object with coroutine-local properties has them unset, so that every access - read, write, write into an
+array the property holds, `isset()`, `unset()`, passing it by reference - goes to the object's magic methods
+(`Nitromethane\State\CoroutineLocalState`), which find the current scope's copy. Outside a scope they read and write
+the *base*: the value the property had when the worker booted.
+
+The first access in a scope copies the base value in. Arrays are copied by PHP only when written, so a request that
+only reads costs a reference. A property is either
+
+- *inheriting* (the default): a child scope starts from its parent's value. The container's instances, the router's
+  current route, the locale: a coroutine a request starts sees the request's.
+- *isolated*: every scope starts from the object's sealed state. A connection's PDO, its transaction level, a Redis
+  client: two coroutines can never share them.
+
+## The container
+
+`Nitromethane\Foundation\Application` is Laravel's application with the container's state coroutine-local: instances,
+bindings, aliases, extenders, contextual bindings, resolving callbacks, the build stack, terminating callbacks,
+providers. A request that resolves a singleton keeps it; a request that adds a binding keeps it; a constructor that
+waits on I/O while another request resolves something does not mix up their build stacks.
+
+What the worker resolved while booting is the base, and shared. That is where the speed comes from: the router, the
+configuration, the database manager, the cache manager, the view finder are resolved once per worker.
+
+## Shared services with request state
+
+Some services are shared but hold a request's state. `Nitromethane\Runtime\CoroutineState` lists them, with the
+properties that hold it. As the container builds such a service, it is copied into a generated subclass whose listed
+properties are coroutine-local (`Nitromethane\State\CoroutineLocal`). Closures it bound to itself, and references to
+itself (the view factory shares itself with every view), point to the copy.
+
+| Service | Per request |
+|---|---|
+| config | every item: `config([...])` and `App::setLocale()` at runtime |
+| router | the current route and request; each request gets a copy of the route it matched |
+| url | the request, cached root and scheme, `URL::defaults()`, forced root and scheme |
+| translator | the locale |
+| view | shared data, sections, stacks, components, loops, render count |
+| blade.compiler | compiling: one view at a time per worker |
+| auth | the guards (and the users they hold), the user resolver |
+| session | the session stores |
+| cookie | queued cookies |
+| events | `Event::defer()` |
+| log | `Log::withContext()`, `Log::shareContext()` |
+| mail.manager, filesystem | mailers and disks: their connections are per coroutine |
+| db.transactions | open transactions and `DB::afterCommit()` callbacks |
+| redis | connections keep a client per coroutine |
+| Vite | the CSP nonce, preloaded assets, entry points |
+| HTTP kernel | when the request started |
+
+Services that belong to a single request entirely - the request, the session store, the redirector - are forgotten
+after the worker boots, so that each request resolves its own. So are Laravel's `scoped()` services.
+
+## Facades
+
+`Facade::$resolvedInstance` is one static array for the whole process. Nitromethane replaces it with a cache that
+keeps a facade root for everyone only when the container shares it with every request; anything else is cached for
+the request that resolved it.
+
+## Connections
+
+Database connections are built by Laravel's connection factory as usual, from a generated subclass
+(`Nitromethane\Database\ConnectionResolvers`) whose PDO, read PDO, transaction level, query log and similar are
+coroutine-local and isolated. The connection object is shared - so a cache store or a queue that holds it is safe -
+and each coroutine that queries borrows a PDO from the worker's pool (`Nitromethane\Pool\Pool`) and gives it back when
+its scope closes.
+
+phpredis connections keep their client per coroutine the same way, borrowed from a pool and made by the connection's
+own connector.
+
+## The worker's life
+
+1. The server's master process loads the autoloader and nothing else, then forks the workers.
+2. Each worker requires `bootstrap/app.php`, registers how services are made coroutine-safe
+   (`CoroutineRuntime::install()`), bootstraps the HTTP kernel, loads every deferred provider, resolves the warmed
+   services, forgets the per-request ones and seals the isolated state (`CoroutineRuntime::seal()`).
+3. Each request: a scope, Laravel's request made from the server's (no superglobals), the kernel, the response sent
+   (files with `sendfile`, streams chunk by chunk), the kernel terminated, the scope closed - connections go back to
+   the pools.
+4. After `max_requests` requests, or on `nitro:reload`, the worker finishes its requests and a new one replaces it.
+
+## What it costs
+
+Every access to a coroutine-local property goes through a magic method: a few hundred nanoseconds. A typical request
+makes a few thousand such accesses, mostly in the container. Against that: no bootstrap per request (tens of
+milliseconds on PHP-FPM), and requests that wait on I/O no longer hold a worker.

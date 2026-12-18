@@ -7,6 +7,7 @@ namespace Nitromethane\Queue;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Queue\Jobs\SyncJob;
+use Nitromethane\Server\Lifecycle;
 use Throwable;
 
 /**
@@ -22,13 +23,25 @@ final readonly class RunQueuedJob
 
     public function handle(Container $container): void
     {
-        $job = new SyncJob($container, $this->payload, $this->connection, $this->queue);
+        Lifecycle::run(Lifecycle::KIND_MESSAGE, $this->name(), function () use ($container): void {
+            $job = new SyncJob($container, $this->payload, $this->connection, $this->queue);
 
-        try {
-            $job->fire();
-        } catch (Throwable $exception) {
-            $container->make(ExceptionHandler::class)->report($exception);
-            $job->fail($exception);
-        }
+            try {
+                $job->fire();
+            } catch (Throwable $exception) {
+                $container->make(ExceptionHandler::class)->report($exception);
+                $job->fail($exception);
+            }
+        });
+    }
+
+    /**
+     * The job's display name, as Laravel's queue workers name it.
+     */
+    public function name(): string
+    {
+        $payload = json_decode($this->payload, true);
+
+        return is_array($payload) && is_string($payload['displayName'] ?? null) ? $payload['displayName'] : 'job';
     }
 }
