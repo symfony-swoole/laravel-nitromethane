@@ -1,0 +1,53 @@
+{
+    "name": "swoole-bundle/laravel-nitromethane",
+    "description": "Laravel on OpenSwoole and Swoole with coroutines: one shared container, request state per coroutine, pooled connections and concurrent calls inside a request.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "swoole", "openswoole", "coroutines", "octane", "performance", "server"],
+    "require": {
+        "php": ">=8.4",
+        "illuminate/console": "^12.0 || ^13.0",
+        "illuminate/container": "^12.0 || ^13.0",
+        "illuminate/contracts": "^12.0 || ^13.0",
+        "illuminate/http": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0",
+        "symfony/process": "^7.2 || ^8.0"
+    },
+    "require-dev": {
+        "laravel/framework": "^12.0 || ^13.0",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "openswoole/ide-helper": "^22.1",
+        "swoole/ide-helper": "^6.0"
+    },
+    "suggest": {
+        "ext-openswoole": "One of the two engines: OpenSwoole ^26.11.1.",
+        "ext-swoole": "One of the two engines: Swoole ^6.3.0.",
+        "ext-redis": "Pooled phpredis connections, one per coroutine.",
+        "ext-pcntl": "nitro:start --watch restarts the server on a file change."
+    },
+    "autoload": {
+        "psr-4": {
+            "Nitromethane\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Nitromethane\\Tests\\": "tests/",
+            "App\\": "tests/Fixtures/app/app/"
+        }
+    },
+    "bin": ["bin/nitro-server"],
+    "extra": {
+        "laravel": {
+            "providers": ["Nitromethane\\NitroServiceProvider"],
+            "aliases": {"Nitro": "Nitromethane\\Facades\\Nitro"}
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {}
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

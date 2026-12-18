@@ -1,0 +1,44 @@
+# docker compose run --rm php vendor/bin/phpunit
+# PHP_TAG, SWOOLE_EXTENSION and SWOOLE_VERSION pick the combination (see the Dockerfile).
+services:
+  php:
+    build:
+      context: .
+      args:
+        PHP_TAG: ${PHP_TAG:-8.4-cli-alpine3.23}
+        SWOOLE_EXTENSION: ${SWOOLE_EXTENSION:-openswoole}
+        SWOOLE_VERSION: ${SWOOLE_VERSION:-v26.11.1}
+    image: laravel-nitromethane:${PHP_TAG:-8.4-cli-alpine3.23}-${SWOOLE_EXTENSION:-openswoole}
+    volumes:
+      - .:/app
+    environment:
+      DB_HOST: mysql
+      REDIS_HOST: redis
+      NITRO_TEST_MYSQL: "1"
+      NITRO_TEST_REDIS: "1"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: nitro
+      MYSQL_USER: nitro
+      MYSQL_PASSWORD: nitro
+      MYSQL_ROOT_PASSWORD: root
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

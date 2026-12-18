@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// The server process nitro:start runs. It loads the autoloader and nothing of the application: each worker boots
+// the application for itself, so that reloading the workers loads its code anew.
+
+$stateFile = $argv[1] ?? null;
+if ($stateFile === null || !is_file($stateFile)) {
+    fwrite(STDERR, "Usage: nitro-server <state file written by php artisan nitro:start>\n");
+    exit(1);
+}
+
+$state = json_decode((string) file_get_contents($stateFile), true, flags: JSON_THROW_ON_ERROR);
+require $state['autoload'];
+
+(new Nitromethane\Server\ServerRunner(Nitromethane\Server\ServerState::read($stateFile)))->run();

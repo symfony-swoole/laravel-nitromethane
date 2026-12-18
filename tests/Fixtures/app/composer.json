@@ -1,0 +1,10 @@
+{
+    "name": "nitromethane/fixture-app",
+    "description": "The Laravel application the package's tests serve.",
+    "type": "project",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

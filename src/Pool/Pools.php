@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nitromethane\Pool;
+
+/**
+ * The pools of the worker, by name, with the sizes config/nitro.php gives them.
+ */
+final class Pools
+{
+    /**
+     * @var array<string, Pool<mixed>>
+     */
+    private static array $pools = [];
+
+    /**
+     * @var array<string, array{size?: int, wait_timeout?: float, idle_timeout?: float}>
+     */
+    private static array $config = [];
+
+    /**
+     * @var array{size?: int, wait_timeout?: float, idle_timeout?: float}
+     */
+    private static array $defaults = ['size' => 10, 'wait_timeout' => 3.0, 'idle_timeout' => 60.0];
+
+    /**
+     * @param array{size?: int, wait_timeout?: float, idle_timeout?: float} $defaults
+     * @param array<string, array{size?: int, wait_timeout?: float, idle_timeout?: float}> $pools by name, such as
+     *        "database.mysql" or "redis.default"
+     */
+    public static function configure(array $defaults, array $pools = []): void
+    {
+        self::$defaults = [...self::$defaults, ...$defaults];
+        self::$config = $pools;
+    }
+
+    /**
+     * @return Pool<mixed>
+     */
+    public static function get(string $name): Pool
+    {
+        if (isset(self::$pools[$name])) {
+            return self::$pools[$name];
+        }
+
+        // "database.mysql.read" takes what is configured for it, or for "database.mysql"
+        $parent = str_contains($name, '.') ? substr($name, 0, (int) strrpos($name, '.')) : $name;
+        $config = [...self::$defaults, ...(self::$config[$name] ?? self::$config[$parent] ?? [])];
+
+        return self::$pools[$name] = new Pool(
+            $name,
+            (int) $config['size'],
+            (float) $config['wait_timeout'],
+            (float) $config['idle_timeout'],
+        );
+    }
+
+    /**
+     * @return list<array{name: string, size: int, open: int, borrowed: int, idle: int}>
+     */
+    public static function stats(): array
+    {
+        return array_values(array_map(static fn(Pool $pool): array => $pool->stats(), self::$pools));
+    }
+
+    public static function reset(): void
+    {
+        self::$pools = [];
+    }
+}
