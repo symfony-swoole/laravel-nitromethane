@@ -22,6 +22,14 @@ trait KeepsLogContextPerRequest
         $logger = parent::get($name, $config);
 
         if ($logger instanceof Logger && !$logger instanceof CoroutineLocalObject) {
+            // Monolog counts how deep the records it is handling nest, to stop a handler that logs from logging
+            // without end. Requests that log while another request's record waits on its write would add to one
+            // count, and Monolog would drop records as a loop that is not one.
+            $monolog = $logger->getLogger();
+            if (method_exists($monolog, 'useLoggingLoopDetection')) {
+                $monolog->useLoggingLoopDetection(false);
+            }
+
             $logger = CoroutineLocal::upgrade($logger, ['context']);
 
             if (($this->channels[$name] ?? null) !== null) {
