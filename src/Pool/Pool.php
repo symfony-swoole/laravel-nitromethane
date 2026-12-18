@@ -60,7 +60,7 @@ final class Pool
 
             $this->borrowed++;
 
-            return $connection;
+            return $this->borrowed($connection);
         }
 
         if ($this->open < $this->size) {
@@ -76,7 +76,7 @@ final class Pool
 
             $this->borrowed++;
 
-            return $connection;
+            return $this->borrowed($connection);
         }
 
         $item = $idle->pop($this->waitTimeout);
@@ -86,7 +86,7 @@ final class Pool
 
         $this->borrowed++;
 
-        return $item[0];
+        return $this->borrowed($item[0]);
     }
 
     /**
@@ -97,6 +97,10 @@ final class Pool
     public function release(mixed $connection): void
     {
         $this->borrowed--;
+        foreach (Pools::observers() as $observer) {
+            $observer->released($this->name, $connection);
+        }
+
         $idle = $this->idle ??= new Channel(max(1, $this->size));
 
         if ($idle->length() >= $this->size) {
@@ -115,6 +119,19 @@ final class Pool
     {
         $this->borrowed--;
         $this->open--;
+    }
+
+    /**
+     * @param T $connection
+     * @return T
+     */
+    private function borrowed(mixed $connection): mixed
+    {
+        foreach (Pools::observers() as $observer) {
+            $observer->borrowed($this->name, $connection);
+        }
+
+        return $connection;
     }
 
     /**

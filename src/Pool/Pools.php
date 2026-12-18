@@ -25,6 +25,24 @@ final class Pools
     private static array $defaults = ['size' => 10, 'wait_timeout' => 3.0, 'idle_timeout' => 60.0];
 
     /**
+     * @var list<PoolObserver>
+     */
+    private static array $observers = [];
+
+    public static function observe(PoolObserver $observer): void
+    {
+        self::$observers[] = $observer;
+    }
+
+    /**
+     * @return list<PoolObserver>
+     */
+    public static function observers(): array
+    {
+        return self::$observers;
+    }
+
+    /**
      * @param array{size?: int, wait_timeout?: float, idle_timeout?: float} $defaults
      * @param array<string, array{size?: int, wait_timeout?: float, idle_timeout?: float}> $pools by name, such as
      *        "database.mysql" or "redis.default"
@@ -69,5 +87,6 @@ final class Pools
     public static function reset(): void
     {
         self::$pools = [];
+        self::$observers = [];
     }
 }
