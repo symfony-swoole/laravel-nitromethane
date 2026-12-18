@@ -1,8 +1,9 @@
 /vendor/
 /composer.lock
 /.phpunit.cache/
-/tests/Fixtures/app/storage/*
-!/tests/Fixtures/app/storage/.gitkeep
+/tests/Fixtures/app/storage/**/*
+!/tests/Fixtures/app/storage/**/
+!/tests/Fixtures/app/storage/**/.gitkeep
 /tests/Fixtures/app/database/*.sqlite
 /tests/Fixtures/app/bootstrap/cache/*
 !/tests/Fixtures/app/bootstrap/cache/.gitkeep

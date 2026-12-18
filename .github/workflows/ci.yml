@@ -40,6 +40,7 @@ jobs:
         run: |
           sudo chown -R 1000:1000 .
           docker compose run --rm --no-deps php composer update --no-interaction --no-progress \
-            --with "laravel/framework:^${{ matrix.laravel }}.0"
+            --with "laravel/framework:^${{ matrix.laravel }}.0" \
+            --ignore-platform-req=ext-openswoole --ignore-platform-req=ext-swoole
       - name: Test
         run: docker compose run --rm php vendor/bin/phpunit
