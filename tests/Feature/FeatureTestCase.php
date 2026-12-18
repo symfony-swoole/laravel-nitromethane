@@ -59,12 +59,22 @@ abstract class FeatureTestCase extends TestCase
     {
         return array_map(
             static function (Response $response): array {
-                self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+                self::assertSame(200, $response->getStatusCode(), self::errorOf((string) $response->getContent()));
 
                 return json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
             },
             $this->requests->run($requests),
         );
+    }
+
+    /**
+     * The exception message of Laravel's error page, rather than the whole page.
+     */
+    protected static function errorOf(string $content): string
+    {
+        return preg_match('/<title>(.*?)<\/title>/s', $content, $match) === 1
+            ? html_entity_decode($match[1])
+            : substr($content, 0, 2000);
     }
 
     protected static function request(string $uri, array $headers = []): Request

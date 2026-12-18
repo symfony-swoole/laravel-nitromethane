@@ -36,9 +36,11 @@ final class Pools
     }
 
     /**
+     * @param array{size?: int, wait_timeout?: float, idle_timeout?: float} $defaults what this kind of pool needs when
+     *        config/nitro.php says nothing of it
      * @return Pool<mixed>
      */
-    public static function get(string $name): Pool
+    public static function get(string $name, array $defaults = []): Pool
     {
         if (isset(self::$pools[$name])) {
             return self::$pools[$name];
@@ -46,7 +48,7 @@ final class Pools
 
         // "database.mysql.read" takes what is configured for it, or for "database.mysql"
         $parent = str_contains($name, '.') ? substr($name, 0, (int) strrpos($name, '.')) : $name;
-        $config = [...self::$defaults, ...(self::$config[$name] ?? self::$config[$parent] ?? [])];
+        $config = [...self::$defaults, ...$defaults, ...(self::$config[$name] ?? self::$config[$parent] ?? [])];
 
         return self::$pools[$name] = new Pool(
             $name,

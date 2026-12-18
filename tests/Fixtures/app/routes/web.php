@@ -211,3 +211,25 @@ Route::get('/table', function () {
 
     return ['count' => $table->get('total', 'count')];
 });
+
+Route::get('/eloquent/{title}', function (Request $request, string $title) use ($sleep) {
+    $post = \Illuminate\Support\Facades\DB::transaction(function () use ($title, $request, $sleep) {
+        $post = \App\Models\Post::create(['title' => $title]);
+        $post->comments()->create(['body' => 'first on ' . $title]);
+        Co::sleep($sleep($request));
+        $post->comments()->create(['body' => 'second on ' . $title]);
+
+        return $post;
+    });
+
+    Co::sleep($sleep($request));
+    $fresh = \App\Models\Post::query()->latest('id')->get();
+
+    return [
+        'user' => Auth::id(),
+        'post_user' => $post->user_id,
+        // lazily loaded after waiting, on whichever connection the coroutine has now
+        'comments' => $fresh->first()->comments->pluck('body')->all(),
+        'visible_titles' => $fresh->pluck('title')->unique()->values()->all(),
+    ];
+})->middleware('auth');

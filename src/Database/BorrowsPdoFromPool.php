@@ -27,8 +27,53 @@ use Throwable;
  */
 trait BorrowsPdoFromPool
 {
+    /**
+     * The closures that open this connection's PDOs, kept once seen: a connection used outside any request - a
+     * migration as the worker boots, a test's setup - replaces its closure with the PDO it opened, and every request
+     * still has to open (or borrow) a PDO of its own.
+     *
+     * @var array<string, Closure>
+     */
+    private array $nitroConnectors = [];
+
+    protected function nitroInitialize(string $name, Scope $scope): mixed
+    {
+        if ($name !== 'pdo' && $name !== 'readPdo') {
+            return $this->nitroPristine($name);
+        }
+
+        $base = $this->nitroBaseState()[$name] ?? null;
+        if ($base instanceof Closure) {
+            $this->nitroConnectors[$name] ??= $base;
+        }
+
+        return $this->nitroConnectors[$name] ?? null;
+    }
+
+    public function setPdo($pdo)
+    {
+        if ($pdo instanceof Closure) {
+            $this->nitroConnectors['pdo'] = $pdo;
+        }
+
+        return parent::setPdo($pdo);
+    }
+
+    public function setReadPdo($pdo)
+    {
+        if ($pdo instanceof Closure) {
+            $this->nitroConnectors['readPdo'] = $pdo;
+        }
+
+        return parent::setReadPdo($pdo);
+    }
+
     public function getPdo()
     {
+        if ($this->pdo instanceof Closure) {
+            $this->nitroConnectors['pdo'] ??= $this->pdo;
+        }
+
         $scope = Context::current();
         if ($scope !== null && $this->pdo instanceof Closure) {
             $this->pdo = $this->nitroBorrowPdo('pdo', 'write', $this->pdo, $scope);
@@ -39,6 +84,10 @@ trait BorrowsPdoFromPool
 
     public function getReadPdo()
     {
+        if ($this->readPdo instanceof Closure) {
+            $this->nitroConnectors['readPdo'] ??= $this->readPdo;
+        }
+
         $scope = Context::current();
         if ($scope !== null && $this->readPdo instanceof Closure && $this->transactions === 0
             && !$this->readOnWriteConnection && !($this->recordsModified && $this->getConfig('sticky'))) {
@@ -50,7 +99,12 @@ trait BorrowsPdoFromPool
 
     private function nitroBorrowPdo(string $property, string $type, Closure $connect, Scope $scope): mixed
     {
-        $pool = Pools::get(sprintf('database.%s.%s', $this->getName() ?? 'default', $type));
+        // SQLite takes one writer at a time, and a coroutine waiting on its lock blocks the whole worker - the one
+        // holding it can never finish. One connection per worker: the others wait in the pool, which yields.
+        $pool = Pools::get(
+            sprintf('database.%s.%s', $this->getName() ?? 'default', $type),
+            $this->getDriverName() === 'sqlite' ? ['size' => 1, 'wait_timeout' => 30.0] : [],
+        );
         $pdo = $pool->borrow($connect);
 
         $scope->defer(function () use ($pool, $pdo, $property): void {
