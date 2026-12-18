@@ -33,6 +33,12 @@ final class SentryIntegration extends BaseIntegration
         return ['Sentry\Laravel\Tracing\Middleware'];
     }
 
+    public function sharedByDesign(): array
+    {
+        // reset by every runtime context that starts, for the whole process
+        return ['Sentry\ErrorHandler::$disableFatalErrorHandler', 'Sentry\ErrorHandler::$didIncreaseMemoryLimit'];
+    }
+
     public function booted(Application $app): void
     {
         SentrySdk::setRuntimeContextStorage(new ScopeContextStorage());
