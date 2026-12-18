@@ -43,6 +43,38 @@ final class CoroutineLocal
     }
 
     /**
+     * The coroutine-local properties of every class made so far, and of the application: under each generated class,
+     * and under each class that declares one of them. For tools that watch writes to shared objects - an access to a
+     * coroutine-local property reads or writes the current request's copy, never the shared object.
+     *
+     * @return array<class-string, list<string>>
+     */
+    public static function properties(): array
+    {
+        $properties = [
+            \Nitromethane\Foundation\Application::class => \Nitromethane\Foundation\Application::COROUTINE_LOCAL_PROPERTIES,
+        ];
+        foreach (self::$generated as $class) {
+            $properties[$class] = $class::NITRO_PROPERTIES;
+        }
+
+        foreach ($properties as $class => $names) {
+            foreach ($names as $name) {
+                if (!property_exists($class, $name)) {
+                    continue;
+                }
+
+                $declaring = (new ReflectionProperty($class, $name))->getDeclaringClass()->getName();
+                if ($declaring !== $class) {
+                    $properties[$declaring][] = $name;
+                }
+            }
+        }
+
+        return array_map(static fn(array $names): array => array_values(array_unique($names)), $properties);
+    }
+
+    /**
      * Seals every object made so far: from here on a scope starts their isolated properties from what they hold now.
      */
     public static function sealAll(): void

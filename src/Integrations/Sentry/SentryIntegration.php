@@ -36,7 +36,12 @@ final class SentryIntegration extends BaseIntegration
     public function sharedByDesign(): array
     {
         // reset by every runtime context that starts, for the whole process
-        return ['Sentry\ErrorHandler::$disableFatalErrorHandler', 'Sentry\ErrorHandler::$didIncreaseMemoryLimit'];
+        return [
+            'Sentry\ErrorHandler::$disableFatalErrorHandler',
+            'Sentry\ErrorHandler::$didIncreaseMemoryLimit',
+            // the context outside any request's, made by whichever coroutine asks first
+            'Sentry\State\RuntimeContextManager::globalContext',
+        ];
     }
 
     public function booted(Application $app): void
