@@ -155,7 +155,7 @@ final class ServerRunner
             $this->handler = new RequestHandler(
                 $this->worker,
                 $requests,
-                new ResponseEmitter(),
+                new ResponseEmitter(compression: (bool) ($server->setting['http_compression'] ?? false)),
                 ($static['enabled'] ?? true)
                     ? new StaticFiles(
                         (string) ($static['root'] ?? $this->state->basePath . '/public'),

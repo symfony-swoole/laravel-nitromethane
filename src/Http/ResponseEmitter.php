@@ -19,10 +19,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class ResponseEmitter
 {
-    public function __construct(private readonly int $chunkSize = 1024 * 1024) {}
+    /**
+     * @param bool $compression whether the server compresses bodies for clients that accept it (http_compression)
+     */
+    public function __construct(
+        private readonly int $chunkSize = 1024 * 1024,
+        private readonly bool $compression = false,
+    ) {}
 
     public function emit(Response $response, SwooleResponse $swoole, bool $head = false): void
     {
+        if ($this->compression && !$response instanceof BinaryFileResponse) {
+            // the body differs by the request's Accept-Encoding: a cache in front must keep the two apart
+            $response->setVary('Accept-Encoding', false);
+        }
+
         $this->headers($response, $swoole);
 
         if ($head) {

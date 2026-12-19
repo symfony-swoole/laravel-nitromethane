@@ -68,7 +68,8 @@ enum Engine: string
     }
 
     /**
-     * Waits in the running coroutine: OpenSwoole's sleep() takes whole seconds, its usleep() microseconds.
+     * Waits in the running coroutine: OpenSwoole's sleep() takes whole seconds, its usleep() microseconds. No wait
+     * at all still yields once - for at least a millisecond on Swoole, which refuses a shorter timer with a warning.
      */
     public function sleep(float $seconds): void
     {
@@ -78,7 +79,7 @@ enum Engine: string
             return;
         }
 
-        Coroutine::sleep($seconds);
+        Coroutine::sleep(max(0.001, $seconds));
     }
 
     /**

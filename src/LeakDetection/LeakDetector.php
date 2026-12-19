@@ -58,6 +58,7 @@ final class LeakDetector
         'Illuminate\Routing\Route::parameterNames',
         'Illuminate\Routing\Route::computedMiddleware',
         'Illuminate\Routing\RouteCollection::allRoutes',
+        'Illuminate\Routing\CompiledRouteCollection::nameCache',
         'Illuminate\Routing\ControllerDispatcher::container',
         'Illuminate\Foundation\Http\Kernel::requestLifecycleDurationHandlers',
         'Illuminate\Database\Connection::latestPdoTypeRetrieved',

@@ -143,6 +143,15 @@ final class ServerTest extends TestCase
         self::assertSame(['doc' => ['name' => 'doc.txt', 'size' => 1234, 'valid' => true]], $upload['files']);
     }
 
+    public function test_a_compressed_response_varies_by_accept_encoding(): void
+    {
+        $response = $this->request('GET', '/echo/compressed?q=compressed&sleep=0', headers: ['Accept-Encoding: gzip']);
+
+        self::assertSame(200, $response['status']);
+        self::assertSame('gzip', $response['headers']['content-encoding'] ?? null);
+        self::assertStringContainsString('Accept-Encoding', $response['headers']['vary'] ?? '');
+    }
+
     public function test_a_head_request_has_no_body(): void
     {
         $response = $this->request('HEAD', '/');
