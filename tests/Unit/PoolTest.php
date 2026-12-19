@@ -66,6 +66,35 @@ final class PoolTest extends TestCase
         });
     }
 
+    public function test_without_coroutines_a_released_connection_is_handed_out_again(): void
+    {
+        $pool = new Pool('test', 1);
+        $first = $pool->borrow(fn () => new \stdClass());
+        $pool->release($first);
+
+        self::assertSame($first, $pool->borrow(fn () => new \stdClass()));
+        self::assertSame(1, $pool->stats()['open']);
+    }
+
+    public function test_a_coroutine_waiting_for_a_connection_gets_the_one_given_back(): void
+    {
+        $this->inScheduler(function (): void {
+            $pool = new Pool('test', 1, waitTimeout: 1.0);
+            $first = $pool->borrow(fn () => new \stdClass());
+            $got = null;
+
+            \Swoole\Coroutine::create(function () use ($pool, &$got): void {
+                $got = $pool->borrow(fn () => new \stdClass());
+            });
+            \Nitromethane\Coroutine\Co::sleep(0.01);
+            $pool->release($first);
+            \Nitromethane\Coroutine\Co::sleep(0.01);
+
+            self::assertSame($first, $got);
+            self::assertSame(['name' => 'test', 'size' => 1, 'open' => 1, 'borrowed' => 1, 'idle' => 0], $pool->stats());
+        });
+    }
+
     private function inScheduler(\Closure $test): void
     {
         $failure = null;

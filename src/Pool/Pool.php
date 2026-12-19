@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nitromethane\Pool;
 
 use Closure;
+use Nitromethane\Coroutine\Context;
 use Nitromethane\Pool\Exception\PoolExhausted;
 use Swoole\Coroutine\Channel;
 use Throwable;
@@ -17,14 +18,29 @@ use Throwable;
  * for up to $waitTimeout seconds. A connection idle for longer than $idleTimeout is closed rather than reused: the
  * server has probably closed it already.
  *
+ * The idle connections are a plain array: taking one and giving one back wait on nothing, so no other coroutine runs
+ * in between, and a worker without coroutines (where a channel cannot be used at all) pools the same way. Only a
+ * coroutine that finds every connection in use waits, on a channel of its own, until one is handed to it.
+ *
  * @template T
  */
 final class Pool
 {
     /**
-     * Idle connections, each with the time it was given back.
+     * Idle connections, each with the time it was given back; the most recently given back last.
+     *
+     * @var list<array{T, float}>
      */
-    private ?Channel $idle = null;
+    private array $idle = [];
+
+    /**
+     * Coroutines waiting for a connection, the longest waiting first.
+     *
+     * @var array<int, Channel>
+     */
+    private array $waiting = [];
+
+    private int $nextWaiter = 0;
 
     private int $open = 0;
 
@@ -43,14 +59,7 @@ final class Pool
      */
     public function borrow(Closure $connect): mixed
     {
-        $idle = $this->idle ??= new Channel(max(1, $this->size));
-
-        while (!$idle->isEmpty()) {
-            $item = $idle->pop(0.001);
-            if ($item === false) {
-                break;
-            }
-
+        while (($item = array_pop($this->idle)) !== null) {
             [$connection, $releasedAt] = $item;
             if ($this->idleTimeout > 0 && microtime(true) - $releasedAt > $this->idleTimeout) {
                 $this->open--;
@@ -58,12 +67,11 @@ final class Pool
                 continue;
             }
 
-            $this->borrowed++;
-
-            return $this->borrowed($connection);
+            return $this->handOut($connection);
         }
 
-        if ($this->open < $this->size) {
+        // without coroutines one request runs at a time: there is nobody to wait for
+        if ($this->open < $this->size || Context::coroutineId() <= 0) {
             $this->open++;
 
             try {
@@ -74,23 +82,14 @@ final class Pool
                 throw $exception;
             }
 
-            $this->borrowed++;
-
-            return $this->borrowed($connection);
+            return $this->handOut($connection);
         }
 
-        $item = $idle->pop($this->waitTimeout);
-        if ($item === false) {
-            throw PoolExhausted::waited($this->name, $this->size, $this->waitTimeout);
-        }
-
-        $this->borrowed++;
-
-        return $this->borrowed($item[0]);
+        return $this->handOut($this->wait());
     }
 
     /**
-     * Gives a borrowed connection back for the next coroutine.
+     * Gives a borrowed connection back: to the coroutine that has waited longest for one, or to the idle ones.
      *
      * @param T $connection
      */
@@ -101,15 +100,22 @@ final class Pool
             $observer->released($this->name, $connection);
         }
 
-        $idle = $this->idle ??= new Channel(max(1, $this->size));
+        if ($this->waiting !== []) {
+            $key = array_key_first($this->waiting);
+            $channel = $this->waiting[$key];
+            unset($this->waiting[$key]);
+            $channel->push($connection);
 
-        if ($idle->length() >= $this->size) {
+            return;
+        }
+
+        if (count($this->idle) >= $this->size) {
             $this->open--;
 
             return;
         }
 
-        $idle->push([$connection, microtime(true)], 0.001);
+        $this->idle[] = [$connection, microtime(true)];
     }
 
     /**
@@ -122,19 +128,6 @@ final class Pool
     }
 
     /**
-     * @param T $connection
-     * @return T
-     */
-    private function borrowed(mixed $connection): mixed
-    {
-        foreach (Pools::observers() as $observer) {
-            $observer->borrowed($this->name, $connection);
-        }
-
-        return $connection;
-    }
-
-    /**
      * @return array{name: string, size: int, open: int, borrowed: int, idle: int}
      */
     public function stats(): array
@@ -144,7 +137,47 @@ final class Pool
             'size' => $this->size,
             'open' => $this->open,
             'borrowed' => $this->borrowed,
-            'idle' => $this->idle?->length() ?? 0,
+            'idle' => count($this->idle),
         ];
+    }
+
+    /**
+     * Waits until a coroutine gives a connection back.
+     *
+     * @return T
+     */
+    private function wait(): mixed
+    {
+        $channel = new Channel(1);
+        $key = $this->nextWaiter++;
+        $this->waiting[$key] = $channel;
+
+        $connection = $channel->pop($this->waitTimeout);
+        unset($this->waiting[$key]);
+
+        if ($connection === false) {
+            // handed over just as the wait ran out
+            if (!$channel->isEmpty()) {
+                return $channel->pop(0.001);
+            }
+
+            throw PoolExhausted::waited($this->name, $this->size, $this->waitTimeout);
+        }
+
+        return $connection;
+    }
+
+    /**
+     * @param T $connection
+     * @return T
+     */
+    private function handOut(mixed $connection): mixed
+    {
+        $this->borrowed++;
+        foreach (Pools::observers() as $observer) {
+            $observer->borrowed($this->name, $connection);
+        }
+
+        return $connection;
     }
 }
