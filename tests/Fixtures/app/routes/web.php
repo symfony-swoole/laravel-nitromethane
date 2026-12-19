@@ -272,3 +272,10 @@ Route::get('/sentry/{user}', function (Request $request, string $user) use ($sle
 
     return ['user' => $seen];
 });
+
+Route::get('/binds-at-runtime', function () {
+    // shared by every request: a binding added while serving is a leak
+    app()->bind('bound.while.serving', fn () => new \stdClass());
+
+    return 'bound';
+});

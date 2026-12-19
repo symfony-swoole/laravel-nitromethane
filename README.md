@@ -72,11 +72,12 @@ Octane can reuse one application between requests because it runs them one after
 changed. With coroutines, requests run *at the same time* in one process: resetting between them is not possible.
 Nitromethane keeps each request's state apart instead.
 
-**One container, seen as a copy by each request.** The worker boots the application and resolves the services it
-shares - the router, the configuration, the database manager, everything in `state.warm`. That is the *base*. A
-request reads the base, but everything it changes in the container stays its own: the request instance, a singleton
-it resolves for the first time, a binding it adds, a terminating callback. PHP copies arrays on write, so a request
-that only reads costs nothing.
+**One container, with each request's instances its own.** The worker boots the application and resolves the
+services it shares - the router, the configuration, the database manager, everything in `state.warm`. That is the
+*base*. What a request puts in the container stays its own: the request instance, a singleton it resolves for the
+first time, a rebinding or terminating callback. PHP copies arrays on write, so a request that only reads costs
+nothing. Bindings, aliases and resolving callbacks are registered while the worker boots and shared: a request that
+binds a service at runtime changes it for every request, and the leak detector reports it.
 
 **Laravel's shared services keep request state per request.** Some services are shared but hold a request's state:
 the router's current route, the translator's locale, the view factory's sections, the auth guards, the queued
@@ -102,6 +103,9 @@ more rule: *between two waits, another request may run*.
   shared by every request. Don't keep the user, the request, the tenant or anything request-specific in its
   properties. A singleton first resolved *during* a request is that request's own - but don't rely on it: something
   else may warm it.
+- **No bindings while serving.** `app()->bind()`, `singleton()`, `alias()`, `extend()` and resolving callbacks
+  belong in service providers. Put a request's own object in the container with `app()->instance()`, which stays
+  that request's.
 - **No request data in static properties.** Statics are one per process, for every request at once.
   `Model::unguard()`, `Carbon::setTestNow()`, `Model::withoutEvents()` around code that queries, a static cache keyed
   by nothing: each of them leaks between concurrent requests.

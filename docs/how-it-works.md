@@ -37,10 +37,15 @@ only reads costs a reference. A property is either
 
 ## The container
 
-`Nitromethane\Foundation\Application` is Laravel's application with the container's state coroutine-local: instances,
-bindings, aliases, extenders, contextual bindings, resolving callbacks, the build stack, terminating callbacks,
-providers. A request that resolves a singleton keeps it; a request that adds a binding keeps it; a constructor that
-waits on I/O while another request resolves something does not mix up their build stacks.
+`Nitromethane\Foundation\Application` is Laravel's application with the container state a request writes as it is
+served coroutine-local: the instances, the build stack, rebinding callbacks and terminating callbacks. A request that
+resolves a singleton keeps it; a constructor that waits on I/O while another request resolves something does not mix
+up their build stacks.
+
+The rest - bindings, aliases, extenders, contextual bindings, resolving callbacks, providers - is registered while the
+worker boots, read by every resolution, and stays plain shared properties: the container is the most used object of a
+request, and every access to a coroutine-local property goes through a magic method. A request that binds a service,
+adds an alias or a resolving callback while serving changes them for every request; the leak detector reports it.
 
 What the worker resolved while booting is the base, and shared. That is where the speed comes from: the router, the
 configuration, the database manager, the cache manager, the view finder are resolved once per worker.
@@ -104,6 +109,7 @@ own connector.
 
 ## What it costs
 
-Every access to a coroutine-local property goes through a magic method: a few hundred nanoseconds. A typical request
-makes a few thousand such accesses, mostly in the container. Against that: no bootstrap per request (tens of
+Every access to a coroutine-local property goes through a magic method: a few hundred nanoseconds. On the
+framework benchmarks' query-builder endpoint, Nitromethane's own code - scopes, the container's instances, pools - is
+about a tenth of a request's CPU. Against that: no bootstrap per request (tens of
 milliseconds on PHP-FPM), and requests that wait on I/O no longer hold a worker.

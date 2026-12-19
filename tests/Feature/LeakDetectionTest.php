@@ -35,6 +35,13 @@ final class LeakDetectionTest extends FeatureTestCase
         self::assertContains(LeakyCounter::class . '::$requests', $leaks);
     }
 
+    public function test_a_request_that_binds_a_service_while_serving_is_reported(): void
+    {
+        $this->requests->run(['/binds-at-runtime']);
+
+        self::assertContains('app::bindings', array_column($this->detector()->leaks(), 'property'));
+    }
+
     public function test_requests_that_keep_their_state_to_themselves_report_nothing(): void
     {
         $this->json(['a' => '/echo/a?q=a', 'b' => '/echo/b?q=b']);

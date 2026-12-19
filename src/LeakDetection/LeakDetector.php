@@ -231,6 +231,11 @@ final class LeakDetector
             }
         }
 
+        // the container's shared bindings, aliases and callbacks: written while booting, never by a request
+        foreach ($this->app->nitroSharedState() as $property => $value) {
+            $fingerprints['app::' . $property] = $this->value($value);
+        }
+
         foreach ($this->watchedStatics() as $class => $properties) {
             $reflection = new ReflectionClass($class);
             foreach ($properties as $property) {
