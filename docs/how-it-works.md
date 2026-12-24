@@ -94,7 +94,8 @@ and each coroutine that queries borrows a PDO from the worker's pool (`Nitrometh
 its scope closes.
 
 phpredis connections keep their client per coroutine the same way, borrowed from a pool and made by the connection's
-own connector.
+own connector. It is borrowed before the property is read, not in `__get()`: borrowing waits, and while one coroutine
+waits in there, PHP's guard against recursion makes the property undefined for the others.
 
 ## The worker's life
 

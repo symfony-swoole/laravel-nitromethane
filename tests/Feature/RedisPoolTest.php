@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Nitromethane\Tests\Feature;
 
+use Nitromethane\Coroutine\Co;
 use Nitromethane\Pool\Pools;
+use Nitromethane\Testing\ConcurrentRequests;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class RedisPoolTest extends FeatureTestCase
 {
@@ -33,5 +36,31 @@ final class RedisPoolTest extends FeatureTestCase
         self::assertNotNull($pool);
         self::assertSame(0, $pool['borrowed']);
         self::assertGreaterThan(1, $pool['open'], 'Concurrent requests used clients of their own.');
+    }
+
+    /**
+     * @param string $using a method of the connection that reads its client
+     */
+    #[TestWith(['command'])]
+    #[TestWith(['client'])]
+    #[TestWith(['scan'])]
+    #[TestWith(['serialized'])]
+    public function test_coroutines_that_use_a_connection_first_at_the_same_moment_each_open_one(string $using): void
+    {
+        $connection = $this->requests->worker->app->make('redis')->connection();
+
+        $clients = ConcurrentRequests::concurrently(array_fill(0, 8, static function () use ($connection, $using): int {
+            match ($using) {
+                'command' => $connection->get('nothing'),
+                'client' => $connection->client(),
+                'scan' => $connection->scan(null),
+                'serialized' => $connection->serialized(),
+            };
+            Co::sleep(0.05);
+
+            return spl_object_id($connection->client());
+        }));
+
+        self::assertCount(8, array_unique($clients));
     }
 }
