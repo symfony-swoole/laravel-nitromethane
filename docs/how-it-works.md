@@ -108,6 +108,20 @@ waits in there, PHP's guard against recursion makes the property undefined for t
    the pools.
 4. After `max_requests` requests, or on `nitro:reload`, the worker finishes its requests and a new one replaces it.
 
+## The queue worker's life
+
+1. `nitro:work` runs in artisan, whose application is already booted, too late to make its services coroutine-safe. The
+   command replaces its process (`pcntl_exec()`, so the pid stays) with `bin/nitro-worker`, which boots the application
+   as above, with the console kernel, and runs the command again.
+2. One coroutine takes jobs off the queue. It takes one only when fewer than `--concurrency` run, so that no job is
+   reserved before it can start.
+3. Each job runs in a coroutine and a scope of its own, through Laravel's `Worker::process()`; the scope closes and its
+   connections go back to the pools.
+4. Told to stop, the worker takes no more jobs and ends when those it runs are done.
+
+Timeouts are timers, which run while the process waits for something. For a job that computes and never waits there is
+an alarm signal behind them: it ends the process when nothing else has run for longer than its jobs may take.
+
 ## What it costs
 
 Every access to a coroutine-local property goes through a magic method: a few hundred nanoseconds. On the

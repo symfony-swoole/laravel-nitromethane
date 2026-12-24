@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nitromethane;
 
 use Illuminate\Cache\CacheManager;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Support\ServiceProvider;
 use Nitromethane\Cache\TableStore;
@@ -13,6 +14,8 @@ use Nitromethane\Console\ReloadCommand;
 use Nitromethane\Console\StartCommand;
 use Nitromethane\Console\StatusCommand;
 use Nitromethane\Console\StopCommand;
+use Nitromethane\Console\WorkCommand;
+use Nitromethane\Queue\CoroutineWorker;
 use Nitromethane\Queue\TaskConnector;
 use Nitromethane\Server\Tables;
 
@@ -24,6 +27,12 @@ final class NitroServiceProvider extends ServiceProvider
 
         $this->app->singleton(Nitro::class, fn($app) => new Nitro($app));
         $this->app->alias(Nitro::class, 'nitro');
+
+        // no scope to reset between jobs, as Laravel's worker has: each job runs in one of its own
+        $this->app->singleton(WorkCommand::class, static fn($app) => new WorkCommand(
+            new CoroutineWorker($app['queue'], $app['events'], $app[ExceptionHandler::class], static fn() => $app->isDownForMaintenance()),
+            $app['cache.store'],
+        ));
 
         $this->app->afterResolving('queue', static function (QueueManager $queue, $app): void {
             $queue->addConnector('nitro', static fn() => new TaskConnector($app));
@@ -54,6 +63,7 @@ final class NitroServiceProvider extends ServiceProvider
             StopCommand::class,
             ReloadCommand::class,
             StatusCommand::class,
+            WorkCommand::class,
         ]);
     }
 }

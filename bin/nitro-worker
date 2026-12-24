@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// The process nitro:work replaces itself with: it boots the application for coroutines and runs the command there.
+
+use Symfony\Component\Console\Input\ArgvInput;
+
+$basePath = $argv[1] ?? '';
+if (!is_file($basePath . '/vendor/autoload.php')) {
+    fwrite(STDERR, "Usage: nitro-worker <the application's directory> <artisan command and its options>\n");
+    exit(1);
+}
+
+define('LARAVEL_START', microtime(true));
+require $basePath . '/vendor/autoload.php';
+
+exit(Nitromethane\Queue\WorkerProcess::run($basePath, new ArgvInput(['artisan', ...array_slice($argv, 2)])));

@@ -142,7 +142,7 @@ Concurrency::run([...]);            // Laravel's facade, on coroutines while ser
 ```
 
 The callbacks see the request that started them - its container instances, user, locale - and get connections of
-their own. Outside the server (artisan, a queue worker, a test) they run one after another.
+their own. Outside the server and `nitro:work` (artisan, `queue:work`, a test) they run one after another.
 
 While serving, Laravel's `Concurrency` facade uses the `coroutine` driver instead of forking processes, unless
 `config/concurrency.php` names another default.
@@ -226,6 +226,7 @@ with plain requests.
 | `nitro:stop` | finishes the requests being served, then stops |
 | `nitro:reload` | replaces the workers; new ones load your code anew (`--tasks`: only the task workers) |
 | `nitro:status` | |
+| `nitro:work` | handles queued jobs, many at once in one process: [Queue workers](#queue-workers) |
 
 The server serves the files of `public/` itself (never PHP files), answers requests with your application, and
 optionally writes an access log. Its settings, and every OpenSwoole/Swoole setting, are in `config/nitro.php`.
@@ -248,6 +249,33 @@ workers are serialized, and found again by their file and line - keep one closur
 
 Events (`Event::listen()` them): `WorkerStarting`, `WorkerStopping`, `RequestReceived`, `RequestHandled`,
 `RequestTerminated`, `TaskReceived`, `TickReceived`, in `Nitromethane\Events`.
+
+### Queue workers
+
+```bash
+php artisan nitro:work redis --concurrency=100
+```
+
+is `queue:work` with many jobs at once in one process. While one job waits for an HTTP call, a query or a mail server,
+the others run: a worker with `--concurrency=100` does what a hundred `queue:work` processes do, in one. Each job has a
+scope and connections of its own, as a request has in the server. Attempts, backoff, failed jobs, job middleware and
+the queue events are Laravel's, and so are the options.
+
+What differs from `queue:work`:
+
+- **`--concurrency`** is how many jobs run at once: `nitro.queue.concurrency`, 10, when not given.
+- **Connections:** the pools open up to one for each job, and one for taking jobs off the queue. To open fewer, size
+  the pool in `pools.connections`: jobs that find all of them in use wait for one.
+- **`--timeout`** is each job's own. When a job exceeds it, the worker takes no more jobs, lets the others finish and
+  then ends itself, as `queue:work` does, for its supervisor to start it again.
+- **`--memory`** counts the process with all its jobs. Raise it with `--concurrency`.
+- **A stop** (SIGTERM, `queue:restart`, `--max-jobs`, `--max-time`) waits for the jobs that run: give the supervisor
+  time for it (`stopwaitsecs`).
+
+It handles `redis` queues, with phpredis, and `database` ones, and needs the pcntl extension. The command replaces its
+process with one that boots the application for coroutines: options given to PHP itself (`php -d ...`) are not carried
+over, so put them in `php.ini`. Horizon starts `queue:work` processes of its own and does not use it. Jobs that compute
+gain nothing: they still share one CPU core, and one that never waits keeps the others from running.
 
 ### Deploying
 
@@ -295,6 +323,7 @@ An integration for your own package, or one Nitromethane does not know yet, is a
 | Configuration | `config/octane.php` | `config/nitro.php`, close to Octane's |
 | Commands | `octane:start`, `octane:reload`, ... | `nitro:start`, `nitro:reload`, ... |
 | Tables, ticks, cache store, tasks | yes | yes |
+| Queue workers | `queue:work`, one job at a time | `nitro:work --concurrency=N` |
 
 What carries over from an Octane-ready application: no request state in singletons, no superglobals. What is new:
 statics and critical sections (above), and that a singleton warmed at boot is shared by requests *running at the same

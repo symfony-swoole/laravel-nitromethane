@@ -143,6 +143,24 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Queue workers
+    |--------------------------------------------------------------------------
+    |
+    | nitro:work handles "concurrency" jobs at once, unless --concurrency says
+    | otherwise. Each may need a connection of its own, so the pools not sized
+    | in pools.connections hold one for every job and one for taking jobs off
+    | the queue. Size a pool there to open fewer: a job that finds all of them
+    | in use waits, for up to wait_timeout seconds.
+    |
+    */
+
+    'queue' => [
+        'concurrency' => (int) env('NITRO_QUEUE_CONCURRENCY', 10),
+        'wait_timeout' => 60.0,
+    ],
+
     // registers the "coroutine" driver of Laravel's Concurrency facade, and makes it the default while serving
     'concurrency_driver' => true,
 
