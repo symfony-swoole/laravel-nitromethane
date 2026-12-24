@@ -9,6 +9,7 @@ use PDO;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Redis;
+use Symfony\Component\Process\Exception\LogicException;
 use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 
@@ -142,8 +143,13 @@ final class WorkerTest extends TestCase
         $worker = $this->work('redis', '--concurrency=10', '--stop-when-empty');
         $this->until(fn(): bool => str_contains($worker->getOutput(), 'RUNNING'), $worker);
         while ($worker->isRunning()) {
-            // resumes a worker that is not paused
-            $worker->signal(SIGCONT);
+            try {
+                // resumes a worker that is not paused
+                $worker->signal(SIGCONT);
+            } catch (LogicException) {
+                // it ended since it was asked whether it runs: how it did is checked below
+                break;
+            }
             usleep(1000);
         }
 
