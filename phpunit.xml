@@ -15,6 +15,9 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <testsuite name="Queue">
+            <directory>tests/Queue</directory>
+        </testsuite>
         <testsuite name="Server">
             <directory>tests/Server</directory>
         </testsuite>

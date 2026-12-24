@@ -44,7 +44,7 @@
         "ext-openswoole": "One of the two engines: OpenSwoole ^26.11.1.",
         "ext-swoole": "One of the two engines: Swoole ^6.3.0.",
         "ext-redis": "Pooled phpredis connections, one per coroutine.",
-        "ext-pcntl": "nitro:start --watch restarts the server on a file change."
+        "ext-pcntl": "nitro:work needs it; nitro:start --watch restarts the server on a file change."
     },
     "autoload": {
         "psr-4": {
@@ -58,7 +58,8 @@
         }
     },
     "bin": [
-        "bin/nitro-server"
+        "bin/nitro-server",
+        "bin/nitro-worker"
     ],
     "extra": {
         "laravel": {
