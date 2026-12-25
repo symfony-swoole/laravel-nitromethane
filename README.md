@@ -166,6 +166,10 @@ number of workers for what the database sees.
 A connection given back inside a transaction is rolled back. SQLite connections get a pool of one per worker: SQLite
 takes one writer at a time, and a coroutine waiting on its lock would block the whole worker.
 
+Laravel's HTTP client keeps its connections as well: `Http::get()` uses one an earlier call to the same host left open,
+rather than open one for every call. Nothing waits for one here; `http_client` in the configuration says for how long
+an unused one is kept, and turns it off.
+
 What the extension makes non-blocking: MySQL (mysqlnd), Redis (phpredis, Predis), HTTP (curl, Guzzle), sockets and
 streams on both engines; PostgreSQL only with Swoole (`--enable-swoole-pgsql`). A driver that blocks still works, it
 just serves one coroutine at a time.

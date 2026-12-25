@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Nitromethane\Coroutine\Context;
 use Nitromethane\Coroutine\Engine;
+use Nitromethane\HttpClient\KeptConnections;
 use Nitromethane\Server\Lifecycle;
 use Nitromethane\Server\Worker;
 use Swoole\Coroutine;
@@ -98,6 +99,9 @@ final class ConcurrentRequests
                 for ($i = count($callbacks); $i > 0; $i--) {
                     $channel->pop();
                 }
+
+                // they belong to this event loop
+                KeptConnections::close();
             });
         } finally {
             Runtime::enableCoroutine(0);
