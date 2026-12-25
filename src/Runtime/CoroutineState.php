@@ -6,6 +6,8 @@ namespace Nitromethane\Runtime;
 
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Vite;
+use Illuminate\Http\Client\Factory as HttpClientFactory;
+use Nitromethane\HttpClient\KeepsConnections;
 use Nitromethane\Laravel\CompilesOneViewAtATime;
 use Nitromethane\Laravel\HandsEachRequestItsOwnRoute;
 use Nitromethane\Laravel\KeepsLogContextPerRequest;
@@ -89,6 +91,8 @@ final class CoroutineState
                 'isolated' => ['committedTransactions', 'pendingTransactions', 'currentTransaction'],
             ],
             'redis' => ['traits' => [PoolsRedisConnections::class]],
+            // connections kept from one request to the next
+            HttpClientFactory::class => ['traits' => [KeepsConnections::class]],
             // the CSP nonce, the preloaded assets of the Link header, and the entry points of the page
             Vite::class => [
                 'properties' => [

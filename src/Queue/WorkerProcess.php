@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Console\Kernel;
 use Nitromethane\Coroutine\Engine;
+use Nitromethane\HttpClient\KeptConnections;
 use Nitromethane\Pool\Pools;
 use Nitromethane\Runtime\CoroutineRuntime;
 use RuntimeException;
@@ -134,6 +135,9 @@ final class WorkerProcess
                     $result = $callback();
                 } catch (Throwable $exception) {
                     $failure = $exception;
+                } finally {
+                    // while there is still an event loop to close them in
+                    KeptConnections::close();
                 }
             });
         } finally {

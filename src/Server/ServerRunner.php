@@ -13,6 +13,7 @@ use Nitromethane\Http\AccessLog;
 use Nitromethane\Http\RequestFactory;
 use Nitromethane\Http\ResponseEmitter;
 use Nitromethane\Http\StaticFiles;
+use Nitromethane\HttpClient\KeptConnections;
 use Nitromethane\Tasks\TaskPayload;
 use Swoole\Http\Request as SwooleRequest;
 use Swoole\Http\Response as SwooleResponse;
@@ -188,6 +189,8 @@ final class ServerRunner
         } catch (Throwable $exception) {
             $this->worker->report($exception);
         }
+
+        KeptConnections::close();
     }
 
     /**

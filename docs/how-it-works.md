@@ -73,6 +73,7 @@ itself (the view factory shares itself with every view), point to the copy.
 | mail.manager, filesystem | mailers and disks: their connections are per coroutine |
 | db.transactions | open transactions and `DB::afterCommit()` callbacks |
 | redis | connections keep a client per coroutine |
+| HTTP client | nothing more: its connections are kept from one request to the next (below) |
 | Vite | the CSP nonce, preloaded assets, entry points |
 | HTTP kernel | when the request started |
 
@@ -96,6 +97,14 @@ its scope closes.
 phpredis connections keep their client per coroutine the same way, borrowed from a pool and made by the connection's
 own connector. It is borrowed before the property is read, not in `__get()`: borrowing waits, and while one coroutine
 waits in there, PHP's guard against recursion makes the property undefined for the others.
+
+Laravel's HTTP client opens a connection for every call and closes it. In a worker that makes many calls a second the
+closed ones add up: each keeps its port for a minute, the kernel searches ever longer for a free one, and in the end
+there is none. So `Http::get()` and the others take a connection an earlier call to the same scheme, host and port left
+open (`Nitromethane\HttpClient\KeptConnections`), which also saves the TLS handshake. One call uses it at a time, and a
+call never waits for one: it opens another. Unused ones are closed after `http_client.idle_timeout` seconds, at the
+next call the worker makes. Calls with a client certificate or curl options of their own, `Http::pool()` and
+`Http::async()` open their own connections, and so do Guzzle clients the application makes itself.
 
 ## The worker's life
 

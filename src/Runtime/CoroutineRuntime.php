@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Facade;
 use Nitromethane\Concurrency\CoroutineDriver;
 use Nitromethane\Database\ConnectionResolvers;
 use Nitromethane\Foundation\Application;
+use Nitromethane\HttpClient\KeptConnections;
 use Nitromethane\Integrations\Integration;
 use Nitromethane\Integrations\Integrations;
 use Nitromethane\Pool\Pools;
@@ -173,6 +174,7 @@ final class CoroutineRuntime
             (array) ($config['pools']['defaults'] ?? []),
             (array) ($config['pools']['connections'] ?? []),
         );
+        KeptConnections::configure((array) ($config['http_client'] ?? []));
 
         // a deferred provider loaded by a request would register its bindings - and its listeners - for that
         // request alone, and again for the next one

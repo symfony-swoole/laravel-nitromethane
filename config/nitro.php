@@ -145,6 +145,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTP client
+    |--------------------------------------------------------------------------
+    |
+    | Http::get() and the others use a connection an earlier call to the same
+    | host left open, rather than open one each. One no call has used for
+    | "idle_timeout" seconds is closed, and so is the oldest when a worker
+    | keeps more than "max_idle". Calls with a client certificate or curl
+    | options of their own, Http::pool() and Http::async() open their own.
+    |
+    */
+
+    'http_client' => [
+        'keep_alive' => (bool) env('NITRO_HTTP_KEEP_ALIVE', true),
+        'idle_timeout' => 15.0,
+        'max_idle' => 1000,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue workers
     |--------------------------------------------------------------------------
     |
