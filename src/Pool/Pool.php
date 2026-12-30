@@ -46,6 +46,11 @@ final class Pool
 
     private int $borrowed = 0;
 
+    /**
+     * What a waiting coroutine is handed in place of a discarded connection.
+     */
+    private ?object $vacancy = null;
+
     public function __construct(
         public readonly string $name,
         public readonly int $size = 10,
@@ -85,7 +90,21 @@ final class Pool
             return $this->handOut($connection);
         }
 
-        return $this->handOut($this->wait());
+        $connection = $this->wait();
+        if ($connection !== $this->vacancy) {
+            return $this->handOut($connection);
+        }
+
+        // the place of a discarded connection, still counted as open: this coroutine opens the next one
+        try {
+            $connection = $connect();
+        } catch (Throwable $exception) {
+            $this->discardPlace();
+
+            throw $exception;
+        }
+
+        return $this->handOut($connection);
     }
 
     /**
@@ -100,12 +119,7 @@ final class Pool
             $observer->released($this->name, $connection);
         }
 
-        if ($this->waiting !== []) {
-            $key = array_key_first($this->waiting);
-            $channel = $this->waiting[$key];
-            unset($this->waiting[$key]);
-            $channel->push($connection);
-
+        if ($this->handToWaiting($connection)) {
             return;
         }
 
@@ -124,7 +138,16 @@ final class Pool
     public function discard(): void
     {
         $this->borrowed--;
-        $this->open--;
+        $this->discardPlace();
+    }
+
+    /**
+     * Lets go of the idle connections.
+     */
+    public function close(): void
+    {
+        $this->open -= count($this->idle);
+        $this->idle = [];
     }
 
     /**
@@ -165,6 +188,27 @@ final class Pool
         }
 
         return $connection;
+    }
+
+    private function discardPlace(): void
+    {
+        if (!$this->handToWaiting($this->vacancy ??= new \stdClass())) {
+            $this->open--;
+        }
+    }
+
+    private function handToWaiting(mixed $connection): bool
+    {
+        if ($this->waiting === []) {
+            return false;
+        }
+
+        $key = array_key_first($this->waiting);
+        $channel = $this->waiting[$key];
+        unset($this->waiting[$key]);
+        $channel->push($connection);
+
+        return true;
     }
 
     /**

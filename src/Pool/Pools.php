@@ -84,8 +84,19 @@ final class Pools
         return array_values(array_map(static fn(Pool $pool): array => $pool->stats(), self::$pools));
     }
 
+    /**
+     * Lets go of every idle connection.
+     */
+    public static function close(): void
+    {
+        foreach (self::$pools as $pool) {
+            $pool->close();
+        }
+    }
+
     public static function reset(): void
     {
+        SharedClients::reset();
         self::$pools = [];
         self::$observers = [];
     }

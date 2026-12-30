@@ -7,10 +7,12 @@ namespace Nitromethane\Runtime;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Client\Factory as HttpClientFactory;
+use Nitromethane\Filesystem\PoolsDisks;
 use Nitromethane\HttpClient\KeepsConnections;
 use Nitromethane\Laravel\CompilesOneViewAtATime;
 use Nitromethane\Laravel\HandsEachRequestItsOwnRoute;
 use Nitromethane\Laravel\KeepsLogContextPerRequest;
+use Nitromethane\Mail\PoolsMailTransports;
 use Nitromethane\Redis\PoolsRedisConnections;
 
 /**
@@ -81,10 +83,20 @@ final class CoroutineState
             'events' => ['properties' => ['deferredEvents', 'deferringEvents', 'eventsToDefer']],
             // Log::withContext() and Log::shareContext()
             'log' => ['properties' => ['sharedContext'], 'traits' => [KeepsLogContextPerRequest::class]],
-            // a mailer's transport holds a socket to the mail server: one per coroutine that sends
-            'mail.manager' => ['properties' => ['mailers'], 'isolated' => ['mailers'], 'reset' => ['mailers' => []]],
-            // a cloud disk's HTTP client keeps connections open: one per coroutine that uses it
-            'filesystem' => ['properties' => ['disks'], 'isolated' => ['disks'], 'reset' => ['disks' => []]],
+            // a mailer per coroutine that sends, and a disk per coroutine that uses it; the connections and clients
+            // behind them are kept by the worker's pools
+            'mail.manager' => [
+                'properties' => ['mailers'],
+                'isolated' => ['mailers'],
+                'reset' => ['mailers' => []],
+                'traits' => [PoolsMailTransports::class],
+            ],
+            'filesystem' => [
+                'properties' => ['disks'],
+                'isolated' => ['disks'],
+                'reset' => ['disks' => []],
+                'traits' => [PoolsDisks::class],
+            ],
             // DB::afterCommit() and the open transactions, per coroutine as its connections are
             'db.transactions' => [
                 'properties' => ['committedTransactions', 'pendingTransactions', 'currentTransaction'],

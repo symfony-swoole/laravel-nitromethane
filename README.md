@@ -163,6 +163,8 @@ number of workers for what the database sees.
 ],
 ```
 
+SMTP and mail API connections (`mail.<mailer>`) and S3, FTP and SFTP disks (`filesystem.<disk>`) are pooled as well.
+
 A connection given back inside a transaction is rolled back. SQLite connections get a pool of one per worker: SQLite
 takes one writer at a time, and a coroutine waiting on its lock would block the whole worker.
 
