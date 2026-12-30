@@ -17,6 +17,7 @@ use Nitromethane\HttpClient\KeptConnections;
 use Nitromethane\Integrations\Integration;
 use Nitromethane\Integrations\Integrations;
 use Nitromethane\Pool\Pools;
+use Nitromethane\Pool\SharedClients;
 use Nitromethane\Runtime\Exception\NotACoroutineApplication;
 use Nitromethane\State\CoroutineLocal;
 use Nitromethane\State\FacadeInstanceCache;
@@ -174,6 +175,7 @@ final class CoroutineRuntime
             (array) ($config['pools']['defaults'] ?? []),
             (array) ($config['pools']['connections'] ?? []),
         );
+        SharedClients::configure((array) ($config['pools'] ?? []));
         KeptConnections::configure((array) ($config['http_client'] ?? []));
 
         // a deferred provider loaded by a request would register its bindings - and its listeners - for that

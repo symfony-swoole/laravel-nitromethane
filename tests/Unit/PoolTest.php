@@ -66,6 +66,28 @@ final class PoolTest extends TestCase
         });
     }
 
+    public function test_a_discarded_connection_lets_a_waiting_coroutine_open_its_own(): void
+    {
+        if (Engine::detect() === null) {
+            self::markTestSkipped('Neither OpenSwoole nor Swoole is loaded.');
+        }
+
+        Engine::require()->run(static function (): void {
+            $pool = new Pool('test', 1, waitTimeout: 1.0);
+            $pool->borrow(static fn(): string => 'first');
+            $got = null;
+            \Swoole\Coroutine::create(static function () use ($pool, &$got): void {
+                $got = $pool->borrow(static fn(): string => 'second');
+            });
+
+            $pool->discard();
+            \Nitromethane\Coroutine\Co::sleep(0.01);
+
+            self::assertSame('second', $got);
+            self::assertSame(1, $pool->stats()['open']);
+        });
+    }
+
     public function test_without_coroutines_a_released_connection_is_handed_out_again(): void
     {
         $pool = new Pool('test', 1);

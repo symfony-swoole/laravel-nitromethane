@@ -70,7 +70,7 @@ itself (the view factory shares itself with every view), point to the copy.
 | cookie | queued cookies |
 | events | `Event::defer()` |
 | log | `Log::withContext()`, `Log::shareContext()` |
-| mail.manager, filesystem | mailers and disks: their connections are per coroutine |
+| mail.manager, filesystem | mailers and disks: each coroutine's own, over pooled connections and clients (below) |
 | db.transactions | open transactions and `DB::afterCommit()` callbacks |
 | redis | connections keep a client per coroutine |
 | HTTP client | nothing more: its connections are kept from one request to the next (below) |
@@ -105,6 +105,14 @@ open (`Nitromethane\HttpClient\KeptConnections`), which also saves the TLS hands
 call never waits for one: it opens another. Unused ones are closed after `http_client.idle_timeout` seconds, at the
 next call the worker makes. Calls with a client certificate or curl options of their own, `Http::pool()` and
 `Http::async()` open their own connections, and so do Guzzle clients the application makes itself.
+
+Mail and cloud disks are pooled too. A request's mailer sends through a transport borrowed from the worker's pool for
+as long as the sending takes (`Nitromethane\Mail\PooledTransport`), so one SMTP connection serves many requests; a
+transport that failed to send is dropped. An S3, FTP or SFTP disk is borrowed by the request that first uses it and
+given back when it ends. Each pool belongs to one configuration, so a mailer or disk configured per tenant never gets
+another tenant's client. Past 32 configurations of one name, further ones are not pooled. What one request sets on a
+pooled disk at runtime (`buildTemporaryUrlsUsing()`) the next one finds there: set such things while booting, or take
+the driver out of `pools.disk_drivers`.
 
 ## The worker's life
 

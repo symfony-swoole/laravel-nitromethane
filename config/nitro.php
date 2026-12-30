@@ -128,6 +128,8 @@ return [
     | connections per worker and pool: workers × size is what the database
     | sees. Pools are named "database.<connection>.<write|read>" and
     | "redis.<connection>"; "database.mysql" sizes both of a connection's.
+    | "mail.<mailer>" caps how many messages are sent at once, "filesystem.<disk>"
+    | how many requests use that disk at once.
     |
     */
 
@@ -140,7 +142,13 @@ return [
         'connections' => [
             // 'database.mysql' => ['size' => 20],
             // 'redis.default' => ['size' => 20],
+            // 'mail.smtp' => ['size' => 5],
+            // 'filesystem.s3' => ['size' => 50],
         ],
+        // mail transports whose connections the worker keeps, and disk drivers
+        // whose disks requests borrow instead of building their own
+        'mail_transports' => ['smtp', 'ses', 'ses-v2', 'mailgun', 'postmark', 'resend'],
+        'disk_drivers' => ['s3', 'ftp', 'sftp'],
     ],
 
     /*
